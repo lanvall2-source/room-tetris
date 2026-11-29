@@ -234,7 +234,7 @@ export function App() {
       </main>
 
       {/* 하단 미니멀 푸터 (토스 환경 친화적) */}
-      <footer className="mt-auto py-5 px-4 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500 space-y-1.5">
+      <footer className="mt-auto py-5 px-4 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500 space-y-2">
         <div className="flex items-center justify-center gap-3 font-semibold text-slate-600">
           <button 
             onClick={() => setIsInfoModalOpen(true)} 
@@ -245,9 +245,17 @@ export function App() {
           <span>•</span>
           <span>문의: lanvall2@gmail.com</span>
         </div>
-        <p className="text-[10px] sm:text-[11px] text-slate-400">
-          룸테트리스 (RoomTetris) | 토스 사용자를 위한 100% 무료 자취방 가구배치 &amp; 방꾸미기
-        </p>
+        <div className="text-[10px] sm:text-[11px] text-slate-400 space-y-0.5">
+          <p>
+            <strong className="text-slate-600 font-semibold">서비스 운영사: 트리니티 (Trinity)</strong> | 대표자: 김성우 | 사업자등록번호: 412-11-52425
+          </p>
+          <p>
+            사업장: 서울특별시 광진구 용마산로32길 23, 301호 | 업태/종목: 도매 및 소매업 / 전자상거래 소매업
+          </p>
+          <p className="text-slate-400">
+            © {new Date().getFullYear()} 트리니티 (RoomTetris). All rights reserved.
+          </p>
+        </div>
       </footer>
 
       {/* 가이드 & FAQ 모달 */}
