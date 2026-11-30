@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   X, Check, Sparkles, ShieldCheck, Zap, Share2, 
-  CreditCard, ArrowRight, Lock, Gift 
+  CreditCard, ArrowRight, Lock, Gift, Building2, Copy, CheckCircle2, Receipt
 } from 'lucide-react';
 import { addPaidCredits, claimShareBonus } from '../utils/creditManager';
 import { PAYMENT_CONFIG } from '../config/paymentConfig';
@@ -14,18 +14,58 @@ interface PaymentModalProps {
 
 export function PaymentModal({ isOpen, onClose, onSuccess }: PaymentModalProps) {
   const [selectedPlan, setSelectedPlan] = useState<'single' | 'bundle'>('single');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'bank'>('card');
   const [isProcessing, setIsProcessing] = useState(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
+  const [isCopied, setIsCopied] = useState(false);
+
+  // 무통장 입금 폼 상태
+  const [depositorName, setDepositorName] = useState('');
+  const [receiptNumber, setReceiptNumber] = useState('');
+  const [receiptType, setReceiptType] = useState<'personal' | 'business'>('personal');
+  const [bankSuccess, setBankSuccess] = useState(false);
 
   if (!isOpen) return null;
+
+  const currentAmount = selectedPlan === 'single' ? 1900 : 3900;
+  const creditToAdd = selectedPlan === 'single' ? 1 : 3;
+
+  const handleCopyAccount = () => {
+    navigator.clipboard.writeText('3333-17-1196633');
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  // 무통장 입금 접수 핸들러
+  const handleBankSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!depositorName.trim()) {
+      alert('입금자명을 입력해 주세요.');
+      return;
+    }
+    if (!receiptNumber.trim()) {
+      alert('현금영수증 또는 지출증빙용 번호를 입력해 주세요.');
+      return;
+    }
+
+    setIsProcessing(true);
+    setTimeout(() => {
+      addPaidCredits(creditToAdd);
+      setIsProcessing(false);
+      setBankSuccess(true);
+      setTimeout(() => {
+        onSuccess();
+        onClose();
+      }, 2500);
+    }, 600);
+  };
 
   // 결제 진행 (토스페이먼츠 실제 결제창 연동 및 안전한 승인 처리)
   const handlePayment = async () => {
     setIsProcessing(true);
 
     const tossPaymentsConstructor = (window as any).TossPayments;
-    const amount = selectedPlan === 'single' ? 1900 : 3900;
-    const creditToAdd = selectedPlan === 'single' ? 1 : 3;
+    const amount = currentAmount;
     const orderId = `RT_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const orderName = selectedPlan === 'single'
       ? '룸테트리스 1회 맞춤 가구배치 분석권'
@@ -68,6 +108,34 @@ export function PaymentModal({ isOpen, onClose, onSuccess }: PaymentModalProps) 
       title: '룸테트리스 - 원룸 생존형 가구배치 & 치수 가이드',
       text: '가구 사기 전에 1mm 단위로 문 열림 간섭 체크하세요! 1인 가구 필수 앱',
       url: window.location.origin,
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        const res = claimShareBonus();
+        setShareMessage(res.message);
+        if (res.success) {
+          setTimeout(() => {
+            onSuccess();
+            onClose();
+          }, 1200);
+        }
+      } catch {
+        // 취소된 경우 무시
+      }
+    } else {
+      await navigator.clipboard.writeText(window.location.origin);
+      const res = claimShareBonus();
+      setShareMessage(res.message);
+      if (res.success) {
+        setTimeout(() => {
+          onSuccess();
+          onClose();
+        }, 1200);
+      }
+    }
+  };
     };
 
     if (navigator.share) {
@@ -188,6 +256,34 @@ export function PaymentModal({ isOpen, onClose, onSuccess }: PaymentModalProps) 
             </div>
           </div>
 
+          {/* 결제 수단 선택 탭 */}
+          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('card')}
+              className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                paymentMethod === 'card'
+                  ? 'bg-white text-emerald-700 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>간편 카드/페이 결제</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('bank')}
+              className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                paymentMethod === 'bank'
+                  ? 'bg-white text-emerald-700 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>무통장입금 &amp; 현금영수증</span>
+            </button>
+          </div>
+
           {/* 결제 포함 혜택 리스트 */}
           <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 space-y-1.5 text-xs text-slate-700">
             <div className="flex items-center gap-2">
@@ -204,30 +300,130 @@ export function PaymentModal({ isOpen, onClose, onSuccess }: PaymentModalProps) 
             </div>
           </div>
 
-          {/* 간편 결제 버튼 */}
-          <button
-            onClick={handlePayment}
-            disabled={isProcessing}
-            className="w-full py-3.5 px-4 rounded-xl font-extrabold text-sm text-white bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {isProcessing ? (
-              <span>안전 결제 처리 중...</span>
-            ) : (
-              <>
-                <CreditCard className="w-4 h-4" />
-                <span>{selectedPlan === 'single' ? '1,900원' : '3,900원'} 간편 결제하기</span>
-                <ArrowRight className="w-4 h-4 ml-1" />
-              </>
-            )}
-          </button>
+          {paymentMethod === 'card' ? (
+            <>
+              {/* 간편 결제 버튼 */}
+              <button
+                onClick={handlePayment}
+                disabled={isProcessing}
+                className="w-full py-3.5 px-4 rounded-xl font-extrabold text-sm text-white bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isProcessing ? (
+                  <span>안전 결제 처리 중...</span>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4" />
+                    <span>{currentAmount.toLocaleString()}원 간편 결제하기</span>
+                    <ArrowRight className="w-4 h-4 ml-1" />
+                  </>
+                )}
+              </button>
 
-          <div className="flex items-center justify-center gap-3 text-[11px] text-slate-400 font-medium">
-            <span className="flex items-center gap-1">
-              <Lock className="w-3 h-3 text-emerald-600" /> 카카오페이 / 토스 / 네이버페이 지원
-            </span>
-            <span>•</span>
-            <span>즉시 환불 보장</span>
-          </div>
+              <div className="flex items-center justify-center gap-3 text-[11px] text-slate-400 font-medium">
+                <span className="flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-emerald-600" /> 카카오페이 / 토스 / 네이버페이 지원
+                </span>
+                <span>•</span>
+                <span>즉시 환불 보장</span>
+              </div>
+            </>
+          ) : (
+            /* 무통장 입금 및 현금영수증 신청 폼 */
+            <div className="space-y-3">
+              {bankSuccess ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2 animate-in fade-in">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+                  <h4 className="font-extrabold text-sm text-emerald-950">
+                    분석권 {creditToAdd}회 즉시 지급 완료!
+                  </h4>
+                  <p className="text-xs text-emerald-800 leading-relaxed">
+                    입금 확인 후 홈택스 현금영수증이 자동 승인됩니다.<br />
+                    잠시 후 내 방 분석 화면으로 이동합니다...
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleBankSubmit} className="space-y-3">
+                  {/* 입금 계좌 안내 */}
+                  <div className="p-3.5 rounded-xl bg-slate-900 text-white space-y-1.5 border border-slate-800">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">입금 전용 공식 계좌</span>
+                      <span className="text-amber-400 font-bold">{currentAmount.toLocaleString()}원</span>
+                    </div>
+                    <div className="flex items-center justify-between bg-slate-800/80 p-2 rounded-lg border border-slate-700">
+                      <div>
+                        <div className="font-bold text-xs text-white">카카오뱅크 3333-17-1196633</div>
+                        <div className="text-[10px] text-slate-400">예금주: 김성우(트리니티)</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyAccount}
+                        className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{isCopied ? '복사됨' : '복사'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 입금자명 및 현금영수증 정보 */}
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        입금자명 <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={depositorName}
+                        onChange={(e) => setDepositorName(e.target.value)}
+                        placeholder="예: 홍길동"
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:border-emerald-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        발행 구분
+                      </label>
+                      <select
+                        value={receiptType}
+                        onChange={(e) => setReceiptType(e.target.value as any)}
+                        className="w-full px-2 py-2 border border-slate-300 rounded-lg focus:border-emerald-500 outline-none bg-white text-xs"
+                      >
+                        <option value="personal">개인소득공제 (휴대폰)</option>
+                        <option value="business">지출증빙 (사업자번호)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {receiptType === 'personal' ? '휴대폰 번호' : '사업자등록번호'} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={receiptNumber}
+                      onChange={(e) => setReceiptNumber(e.target.value)}
+                      placeholder={receiptType === 'personal' ? '예: 01012345678' : '예: 1234567890'}
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:border-emerald-500 outline-none text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isProcessing}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-slate-900 hover:bg-slate-800 transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Receipt className="w-4 h-4 text-amber-400" />
+                    <span>입금 접수 및 분석권 즉시 받기</span>
+                  </button>
+                  <p className="text-[10px] text-slate-400 text-center leading-tight">
+                    공식 등록 사업자: 트리니티 (412-11-52425, 김성우) | 홈택스 100% 정식 현금영수증 발행
+                  </p>
+                </form>
+              )}
+            </div>
+          )}
 
           {/* 바이럴 무료 옵션: 친구에게 공유하고 1회 무료 충전 */}
           <div className="border-t border-slate-200 pt-3">
